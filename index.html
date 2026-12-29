@@ -172,7 +172,7 @@ table.live td:nth-child(2){font-variant-numeric:tabular-nums;color:#3c4252}
           <div class="chips" id="q4-chips">
             <span class="chip" data-ph="1">① 匀加速：a = μg</span>
             <span class="chip" data-ph="2">② 随带匀速：f = 0</span>
-            <span class="chip" data-ph="3">③ 静摩擦跟随：a = 0</span>
+            <span class="chip" data-ph="3">③ 静摩擦平衡：f静 = kΔ，a = 0</span>
             <span class="chip" data-ph="4">④ 滑动减速：简谐</span>
           </div>
         </div>
@@ -217,6 +217,7 @@ table.live td:nth-child(2){font-variant-numeric:tabular-nums;color:#3c4252}
           <div class="nodes" id="q4-nodes">
             <button class="btn sm" data-key="t1">t<sub>1</sub> 刚共速</button>
             <button class="btn sm" data-key="t2">t<sub>2</sub> 刚碰簧</button>
+            <button class="btn sm" data-key="h">③ 静摩擦平衡段</button>
             <button class="btn sm" data-key="t3">t<sub>3</sub> 开始滑动</button>
             <button class="btn sm" data-key="t4">t<sub>4</sub> 最右端</button>
           </div>
@@ -560,7 +561,7 @@ table.live td:nth-child(2){font-variant-numeric:tabular-nums;color:#3c4252}
   };
 
   function q4PhaseName(ph) {
-    return ['① 匀加速', '② 随带匀速', '③ 静摩擦跟随', '④ 滑动减速（简谐）'][ph - 1];
+    return ['① 匀加速', '② 随带匀速', '③ 静摩擦平衡', '④ 滑动减速（简谐）'][ph - 1];
   }
   function q4Banner(s, m) {
     if (s.rightmost) {
@@ -574,7 +575,8 @@ table.live td:nth-child(2){font-variant-numeric:tabular-nums;color:#3c4252}
       return '阶段② 随带匀速：已与带共速、尚未碰簧，没有相对滑动趋势，f = 0，a = 0';
     }
     if (s.phase === 3) {
-      return '阶段③ 弹簧被压缩但尚未相对滑动：弹力 kΔ 向左，被静摩擦 f静 = kΔ 平衡（随带同速，a = 0），直到 kΔ = μmg';
+      return '阶段③ 静摩擦平衡段：从刚触簧到开始滑动，位移 Δ0 = μmg/k = ' + n3(m.d0) + ' m、历时 ' + n3(m.t3 - m.t2) +
+        ' s。弹力 kΔ 向左增大，静摩擦 f静 = kΔ 向右同步增大，二力始终平衡、合力 0，a = 0，包裹随带保持 v = ' + n2(m.P.v) + ' m/s 不变';
     }
     return '阶段④ 相对带滑动减速：滑动摩擦 μmg 向右，弹力 kΔ 向左且 kΔ > μmg，合力向左、随 Δ 增大而增大 —— 简谐运动，a = −(k/m)u';
   }
@@ -646,6 +648,11 @@ table.live td:nth-child(2){font-variant-numeric:tabular-nums;color:#3c4252}
       '<line id="q4-fs-line" x1="' + cxL + '" y1="192" x2="' + cxL + '" y2="192" stroke="#d99300" stroke-width="4.6" marker-end="url(#ah-amber)"/>' +
       '<text id="q4-fs-lbl" class="flbl" fill="#a86f00" text-anchor="start" x="' + (cxL + 6) + '" y="196"></text>' +
       '</g>' +
+      /* 阶段③ 平衡徽标（仅该阶段显示） */
+      '<g id="q4-bal" style="display:none">' +
+      '<rect x="214" y="10" width="432" height="31" rx="15.5" fill="#fff3d6" stroke="#d99300" stroke-width="1.5"/>' +
+      '<text x="430" y="31" text-anchor="middle" font-size="14.5" font-weight="800" fill="#8a5a00">③ 静摩擦 f静 = kΔ 与弹力平衡，合力 0 → a = 0，v 不变</text>' +
+      '</g>' +
       '<text x="50" y="322" font-size="11.5" fill="#7c8290">箭头比例：力 10 px = 1 N；速度 30 px = 1 m/s（同一箭头长度 ∝ 力/速度大小）</text>';
     $('#q4-scene').innerHTML = html;
     var el = q.el;
@@ -655,6 +662,7 @@ table.live td:nth-child(2){font-variant-numeric:tabular-nums;color:#3c4252}
     el.fspLine = $('#q4-fsp-line'); el.fspLbl = $('#q4-fsp-lbl');
     el.fsLine = $('#q4-fs-line'); el.fsLbl = $('#q4-fs-lbl');
     el.velLine = $('#q4-vel-line'); el.velLbl = $('#q4-vel-lbl');
+    el.bal = $('#q4-bal');
     el.topTicks = $$('#q4-scene .tk-top');
     el.botTicks = $$('#q4-scene .tk-bot');
     el.spokes = $$('#q4-scene .spoke');
@@ -719,12 +727,17 @@ table.live td:nth-child(2){font-variant-numeric:tabular-nums;color:#3c4252}
     s += '<line x1="' + AX(x1).toFixed(1) + '" y1="' + AY(m.a1).toFixed(1) + '" x2="' + AX(x1).toFixed(1) + '" y2="' + yZ.toFixed(1) + '" stroke="#3a9ad9" stroke-width="1.6" stroke-dasharray="5 4"/>';
     s += '<line x1="' + AX(x2).toFixed(1) + '" y1="' + T + '" x2="' + AX(x2).toFixed(1) + '" y2="' + yZ.toFixed(1) + '" stroke="#c9bca6" stroke-width="1.3" stroke-dasharray="3 5"/>';
     s += '<line x1="' + AX(xm).toFixed(1) + '" y1="' + T + '" x2="' + AX(xm).toFixed(1) + '" y2="' + yZ.toFixed(1) + '" stroke="#c9bca6" stroke-width="1.3" stroke-dasharray="3 5"/>';
+    /* 阶段③：x接 → x接+Δ0 的静摩擦平衡小段（零平台上用暖色标出） */
+    s += '<rect x="' + AX(m.P.xc).toFixed(1) + '" y="' + (yZ - 7).toFixed(1) + '" width="' + Math.max(AX(x2) - AX(m.P.xc), 2).toFixed(1) + '" height="14" rx="2" fill="#ffd9a0"/>';
+    s += '<line x1="' + AX(m.P.xc).toFixed(1) + '" y1="' + T + '" x2="' + AX(m.P.xc).toFixed(1) + '" y2="' + yZ.toFixed(1) + '" stroke="#e0a04a" stroke-width="1.4" stroke-dasharray="4 4"/>';
     s += '<line x1="' + L + '" y1="' + AY(m.a1).toFixed(1) + '" x2="' + AX(x1).toFixed(1) + '" y2="' + AY(m.a1).toFixed(1) + '" stroke="#e4d8c3" stroke-width="1" stroke-dasharray="3 5"/>';
     s += '<line x1="' + L + '" y1="' + AY(m.aEnd).toFixed(1) + '" x2="' + AX(xm).toFixed(1) + '" y2="' + AY(m.aEnd).toFixed(1) + '" stroke="#e4d8c3" stroke-width="1" stroke-dasharray="3 5"/>';
     /* 刻度文字 */
     s += '<text x="' + (AX(x1)).toFixed(1) + '" y="' + (yZ + 17).toFixed(1) + '" text-anchor="middle" font-size="12.5" fill="#18213d"><tspan font-style="italic">x</tspan><tspan dy="3" font-size="9.5">1</tspan></text>';
     s += '<text x="' + (AX(x2) - 5).toFixed(1) + '" y="' + (yZ + 17).toFixed(1) + '" text-anchor="end" font-size="11.5" fill="#5d6270"><tspan font-style="italic">x</tspan><tspan dy="2.5" font-size="9">接</tspan><tspan dy="-2.5">+Δ</tspan><tspan dy="2.5" font-size="9">0</tspan></text>';
     s += '<text x="' + (AX(xm)).toFixed(1) + '" y="' + (yZ + 17).toFixed(1) + '" text-anchor="middle" font-size="12.5" fill="#18213d"><tspan font-style="italic">x</tspan><tspan dy="3" font-size="9.5">m</tspan></text>';
+    s += '<text x="' + (AX(m.P.xc)).toFixed(1) + '" y="' + (yZ + 31).toFixed(1) + '" text-anchor="middle" font-size="11.5" fill="#8a5a00"><tspan font-style="italic">x</tspan><tspan dy="2.5" font-size="9">接</tspan></text>';
+    s += '<text x="' + (AX(m.P.xc) - 8).toFixed(1) + '" y="' + (yZ + 46).toFixed(1) + '" text-anchor="end" font-size="11.5" fill="#8a5a00">③ 静摩擦平衡段：f静 = kΔ，a = 0</text>';
     s += '<text x="' + (L - 8) + '" y="' + (AY(m.a1) + 4).toFixed(1) + '" text-anchor="end" font-size="12" font-style="italic" fill="#18213d">μg</text>';
     s += '<text x="' + (L - 8) + '" y="' + (AY(m.aEnd) + 4).toFixed(1) + '" text-anchor="end" font-size="11.5" font-style="italic" fill="#18213d">−v√(k/m)</text>';
     /* 曲线：正平台 + 零平台 + 斜直线 */
@@ -735,8 +748,8 @@ table.live td:nth-child(2){font-variant-numeric:tabular-nums;color:#3c4252}
     s += '<path id="q4-ax-prog" d="" fill="none" stroke="#0f8f83" stroke-width="4.4" stroke-linejoin="round" stroke-linecap="round"/>';
     s += '<circle id="q4-ax-dot" cx="0" cy="0" r="5.6" fill="#0f8f83" stroke="#fff" stroke-width="2"/>';
     /* 注释 */
-    s += '<text x="' + (AX(x2) - 10).toFixed(1) + '" y="' + (AY(m.aEnd * 0.55)).toFixed(1) + '" text-anchor="end" font-size="12" fill="#5d6270">斜率 = −k/m</text>';
-    s += '<text x="' + (AX(x2) - 10).toFixed(1) + '" y="' + (AY(m.aEnd * 0.55) + 15).toFixed(1) + '" text-anchor="end" font-size="12" fill="#5d6270">从 a = 0 起（不上跳）</text>';
+    s += '<text x="' + (AX(x2) - 8).toFixed(1) + '" y="' + (AY(m.aEnd * 0.80)).toFixed(1) + '" text-anchor="end" font-size="12" fill="#5d6270">斜率 = −k/m</text>';
+    s += '<text x="' + (AX(x2) - 8).toFixed(1) + '" y="' + (AY(m.aEnd * 0.80) + 15).toFixed(1) + '" text-anchor="end" font-size="12" fill="#5d6270">从 a = 0 起（不上跳）</text>';
     s += '<text x="' + (W - 8) + '" y="' + (yZ + 34).toFixed(1) + '" text-anchor="end" font-size="12.5" font-style="italic" fill="#5d6270">x / m</text>';
     s += '<text transform="translate(15,' + (T + PH / 2) + ') rotate(-90)" text-anchor="middle" font-size="12.5" font-style="italic" fill="#5d6270">a / (m·s⁻²)</text>';
     $('#q4-ax').innerHTML = s;
@@ -756,10 +769,11 @@ table.live td:nth-child(2){font-variant-numeric:tabular-nums;color:#3c4252}
     set('q4-lv-7a', '−' + v + ' × ' + n2(m.w)); set('q4-lv-7b', n1(m.aEnd) + ' m/s²');
     set('q4-lv-8a', n3(m.t1) + ' + ' + n3((m.P.xc - m.x1) / m.P.v) + ' + ' + n3(m.d0 / m.P.v)); set('q4-lv-8b', n3(m.t3) + ' s');
     set('q4-lv-9a', n3(m.t3) + ' + ' + n3(Math.PI / (2 * m.w))); set('q4-lv-9b', n3(m.t4) + ' s');
-    $('#q4-vt-note').innerHTML = '整个过程 ' + n3(m.t4) + ' s：直线（斜率 μg）→ 平台（随带匀速 + 静摩擦跟随共 ' + n3(m.t3 - m.t1) + ' s）→ 四分之一余弦（' + n3(Math.PI / (2 * m.w)) + ' s）。' +
-      '平台之后曲线从切线水平开始、越来越陡，到 <i>v</i> = 0 时斜率 = <i>a</i><sub>末</sub> = ' + n1(m.aEnd) + ' m/s²。';
-    $('#q4-ax-note').innerHTML = '三段平台/直线：<i>a</i> = +<i>μg</i>（<i>x</i> ≤ ' + n3(m.x1) + ' m）→ <i>a</i> = 0（' + n3(m.x1) + ' m ～ ' + n3(m.P.xc + m.d0) +
-      ' m，含静摩擦跟随段）→ <i>a</i> = −(<i>k</i>/<i>m</i>)(<i>x</i> − ' + n3(m.P.xc + m.d0) + ' m) 线性下降到 ' + n1(m.aEnd) + ' m/s²（<i>x</i> = <i>x</i><sub>m</sub> = ' + n3(m.xm) + ' m）。';
+    $('#q4-vt-note').innerHTML = '整个过程 ' + n3(m.t4) + ' s：直线（斜率 μg）→ a = 0 平台 ' + n3(m.t3 - m.t1) + ' s → 四分之一余弦（' + n3(Math.PI / (2 * m.w)) + ' s）。' +
+      '平台 = ② 随带匀速 ' + n3(m.t2 - m.t1) + ' s（f = 0）+ ③ 静摩擦平衡 ' + n3(m.t3 - m.t2) + ' s（位移 Δ0 = ' + n3(m.d0) + ' m，f静 = kΔ 与弹力抵消）。' +
+      '曲线从切线水平开始、越来越陡，到 <i>v</i> = 0 时斜率 = <i>a</i><sub>末</sub> = ' + n1(m.aEnd) + ' m/s²。';
+    $('#q4-ax-note').innerHTML = '三段平台/直线：<i>a</i> = +<i>μg</i>（<i>x</i> ≤ ' + n3(m.x1) + ' m）→ <i>a</i> = 0（' + n3(m.x1) + ' ～ ' + n3(m.P.xc + m.d0) +
+      ' m：<i>x</i><sub>接</sub> 前为 ② 随带匀速，<i>x</i><sub>接</sub> ～ <i>x</i><sub>接</sub>+Δ<sub>0</sub> 为 ③ 静摩擦平衡段）→ <i>a</i> = −(<i>k</i>/<i>m</i>)(<i>x</i> − ' + n3(m.P.xc + m.d0) + ' m) 线性下降到 ' + n1(m.aEnd) + ' m/s²（<i>x</i> = <i>x</i><sub>m</sub> = ' + n3(m.xm) + ' m）。';
   }
 
   function q4VtProgress(m, t, P) {
@@ -835,7 +849,7 @@ table.live td:nth-child(2){font-variant-numeric:tabular-nums;color:#3c4252}
       el.fsLine.setAttribute('x2', fL.toFixed(1));
       var lx = clamp(fL + 6, 0, 846 - dx - 86);
       el.fsLbl.setAttribute('x', lx.toFixed(1));
-      el.fsLbl.textContent = 'f = ' + n1(s.fs) + ' N';
+      el.fsLbl.textContent = (s.phase === 3 ? 'f静 = ' : 'f = ') + n1(s.fs) + ' N';
     } else { el.fsLine.style.display = 'none'; el.fsLbl.style.display = 'none'; }
     /* 弹力箭头（向左） */
     if (s.fsp > 0.02) {
@@ -847,6 +861,7 @@ table.live td:nth-child(2){font-variant-numeric:tabular-nums;color:#3c4252}
       el.fspLbl.textContent = 'F弹 = ' + n1(s.fsp) + ' N';
     } else { el.fspLine.style.display = 'none'; el.fspLbl.style.display = 'none'; }
     /* 阶段横幅 / 胶囊 / 小标签 */
+    if (el.bal) el.bal.style.display = (s.phase === 3) ? '' : 'none';
     var banner = $('#q4-banner');
     if (q.evMsg) { banner.textContent = q.evMsg; banner.classList.add('hot'); }
     else { banner.textContent = q4Banner(s, m); banner.classList.toggle('hot', !!s.rightmost); }
@@ -885,6 +900,7 @@ table.live td:nth-child(2){font-variant-numeric:tabular-nums;color:#3c4252}
   function q4Events() {
     var m = Q4.m, P = m.P;
     return [
+      { key: 't2', t: m.t2, msg: '刚接触弹簧（t₂ = ' + n3(m.t2) + ' s，x接 = ' + n3(P.xc) + ' m）：进入阶段③ 静摩擦平衡段——Δ 每增一点，弹力 kΔ 与静摩擦 f静 = kΔ 同步增大、始终抵消，a = 0，v 不变，直到 Δ0 = μmg/k = ' + n3(m.d0) + ' m（历时 ' + n3(m.t3 - m.t2) + ' s）' },
       { key: 't3', t: m.t3, msg: '刚开始相对滑动（t₃ = ' + n3(m.t3) + ' s）：静摩擦达到最大值 μmg = ' + n1(P.mu * P.m * P.g) + ' N，此后 a 从 0 起随位移线性变负（a = −(k/m)(x − x接 − Δ0)）' },
       { key: 't4', t: m.t4, msg: '第一次到达最右端（t₄ = ' + n3(m.t4) + ' s）：v = 0，压缩量最大 Δm = ' + n3(m.dm) + ' m，此时 a = −v√(k/m) = ' + n1(m.aEnd) + ' m/s²（≠ 0）' }
     ];
@@ -1379,17 +1395,21 @@ table.live td:nth-child(2){font-variant-numeric:tabular-nums;color:#3c4252}
     $('#q4-nodes').addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
       var key = b.getAttribute('data-key'), m = Q4.m;
-      var tv = key === 't1' ? m.t1 : key === 't2' ? m.t2 : key === 't3' ? m.t3 : m.t4;
+      var tv = key === 't1' ? m.t1 : key === 't2' ? m.t2 : key === 'h' ? (m.t2 + m.t3) / 2 : key === 't3' ? m.t3 : m.t4;
       Q4.t = tv; Q4.playing = false; Q4.evMsg = ''; Q4.hot = false;
-      for (var i = 1; i <= ['t1', 't2', 't3', 't4'].indexOf(key) + 1; i++) { /* 标记已越过的事件 */ }
       Q4.fired = {};
+      if (tv >= m.t2 - 1e-9) Q4.fired.t2 = true;
       if (tv >= m.t3 - 1e-9) Q4.fired.t3 = true;
       if (tv >= m.t4 - 1e-9) Q4.fired.t4 = true;
       /* 让节点自带的说明显示出来 */
       var evs = q4Events();
       for (var j = 0; j < evs.length; j++) if (Math.abs(evs[j].t - tv) < 1e-9) { Q4.evMsg = evs[j].msg; Q4.hot = true; }
       if (key === 't1') { Q4.evMsg = 't₁ = ' + n3(m.t1) + ' s：刚与带共速（v = v），x₁ = ' + n3(m.x1) + ' m；随后进入 a = 0 的平台段'; Q4.hot = true; }
-      if (key === 't2') { Q4.evMsg = 't₂ = ' + n3(m.t2) + ' s：包裹刚接触弹簧（Δ = 0），此时仍与带同速，弹力从 0 开始增长、静摩擦跟着增长'; Q4.hot = true; }
+      if (key === 'h') {
+        Q4.evMsg = '阶段③ 静摩擦平衡段（' + n3(m.t2) + ' ～ ' + n3(m.t3) + ' s）：已压缩 Δ = ' + n3(m.d0 / 2) + ' m，弹力 F弹 = kΔ = ' + n1(m.P.k * m.d0 / 2) +
+          ' N 向左，静摩擦 f静 = ' + n1(m.P.k * m.d0 / 2) + ' N 向右——二力平衡、合力 0，a = 0，v 保持 ' + n2(m.P.v) + ' m/s；本段总位移 Δ0 = μmg/k = ' + n3(m.d0) + ' m';
+        Q4.hot = true;
+      }
       syncPlayBtn('q4'); Q4.dirty = true;
     });
   }
